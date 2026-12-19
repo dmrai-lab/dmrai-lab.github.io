@@ -302,7 +302,7 @@
       <div class="meta">${cite(p)} · ${esc(p.v)}${p.doi ? ` · <a href="https://doi.org/${esc(p.doi)}" target="_blank" rel="noopener">doi:${esc(p.doi)}</a>` : ""}</div>
       <h4>Where it sits</h4><div>${esc(D.topics[p.tp])}<br>${p.sub.map(i => esc(D.substrates[i])).join(", ")} × ${p.acq.map(i => esc(D.acquisitions[i])).join(", ")}</div>`;
     if (p.note) h += `<h4>Replay</h4><div>${esc(p.note)}</div>`;
-    if (p.edition) h += `<div style="margin-top:.4rem"><a href="${esc(p.edition)}">Open the replayed edition →</a></div>`;
+    if (p.edition) h += `<div style="margin-top:.4rem"><a href="${esc(p.edition)}">${p.st === "replayed" ? "Open the replayed edition →" : "Open the edition, replay in progress →"}</a></div>`;
     else if (p.ed) h += `<div style="margin-top:.4rem"><a href="${esc(p.ed)}">Read the paper as published, with its replay controls →</a></div>`;
     if (p.changes && p.changes.length) h += `<h4>What our code needed${p.st === "replayed" ? "" : " so far"}</h4><ul>${p.changes.map(c => `<li><span class="kind">${esc(c.kind)}</span> ${esc(c.what)}</li>`).join("")}</ul>`;
     if (p.findings && p.findings.length) h += `<h4>What the replay found</h4><ul>${p.findings.map(f => `<li>${esc(f)}</li>`).join("")}</ul>`;
