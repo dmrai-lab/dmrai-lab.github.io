@@ -303,6 +303,7 @@
       <h4>Where it sits</h4><div>${esc(D.topics[p.tp])}<br>${p.sub.map(i => esc(D.substrates[i])).join(", ")} × ${p.acq.map(i => esc(D.acquisitions[i])).join(", ")}</div>`;
     if (p.note) h += `<h4>Replay</h4><div>${esc(p.note)}</div>`;
     if (p.edition) h += `<div style="margin-top:.4rem"><a href="${esc(p.edition)}">Open the replayed edition →</a></div>`;
+    else if (p.ed) h += `<div style="margin-top:.4rem"><a href="${esc(p.ed)}">Read the paper as published, with its replay controls →</a></div>`;
     if (p.changes && p.changes.length) h += `<h4>What our code needed${p.st === "replayed" ? "" : " so far"}</h4><ul>${p.changes.map(c => `<li><span class="kind">${esc(c.kind)}</span> ${esc(c.what)}</li>`).join("")}</ul>`;
     if (p.findings && p.findings.length) h += `<h4>What the replay found</h4><ul>${p.findings.map(f => `<li>${esc(f)}</li>`).join("")}</ul>`;
     if (!p.st) h += `<h4>Replay</h4><div>Not replayed yet.</div>`;
@@ -316,7 +317,7 @@
     const day = done.filter(p => p.replayed_at && now - Date.parse(p.replayed_at) < 864e5).length;
     const work = P.filter(p => p.st === "replayed" || p.st === "in_progress");
     const nchg = work.reduce((s, p) => s + (p.changes ? p.changes.length : 0), 0);
-    const c = [[P.length.toLocaleString("en"), "Papers on the map", "provisional estimate"],
+    const c = [[P.length.toLocaleString("en"), "Papers on the map", `provisional estimate · ${P.filter(p => p.ed || p.edition).length} readable here`],
                [done.length, "Replayed", "in total"], [day, "Replayed", "in the last 24 hours"],
                [P.filter(p => p.st === "in_progress").length, "In progress", `${P.filter(p => p.st === "queued").length} next in line`],
                [nchg, "Changes our code needed", "to replay these papers"]];
