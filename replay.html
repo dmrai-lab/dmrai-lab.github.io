@@ -45,7 +45,7 @@
 
     .tools { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; position: relative; }
     .tools input { font: inherit; font-size: 0.85rem; background: var(--surface); border: 1px solid #2a3245; color: var(--text); padding: 0.5rem 0.8rem; width: min(520px, 100%); border-radius: 3px; }
-    .results { position: absolute; top: 100%; left: 0; z-index: 30; width: min(620px, 100%); background: var(--surface); border: 1px solid #2a3245; border-radius: 3px; display: none; }
+    .results { position: absolute; top: 100%; left: 0; z-index: 30; width: min(620px, 100%); background: var(--surface); border: 1px solid #2a3245; border-radius: 3px; display: none; max-height: min(70vh, 560px); overflow-y: auto; }
     .results button { display: block; width: 100%; text-align: left; font: inherit; font-size: 0.8rem; color: var(--text); background: none; border: 0; border-bottom: 1px solid var(--border); padding: 0.5rem 0.8rem; cursor: pointer; }
     .results button:hover, .results button:focus { background: #1a2335; }
     .results small { color: var(--muted); }
@@ -337,12 +337,13 @@
     document.getElementById("legState").innerHTML = STATES.map(s => `<span style="--c:${s[3]}">${s[1]} (${P.filter(p => (p.st || "") === s[0]).length.toLocaleString("en")})</span>`).join("");
   }
 
+  const fold = x => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   function search() {
     const q = document.getElementById("q"), box = document.getElementById("results");
     q.addEventListener("input", () => {
-      const s = q.value.trim().toLowerCase();
+      const s = fold(q.value.trim());
       if (s.length < 3) { box.style.display = "none"; return; }
-      const hits = P.filter(p => (p.t + " " + p.a + " " + p.doi + " " + p.y).toLowerCase().includes(s)).slice(0, 8);
+      const hits = P.filter(p => (p._s ??= fold(p.t + " " + (p.au || p.a) + " " + p.doi + " " + p.y)).includes(s)).slice(0, 30);
       box.innerHTML = hits.length ? hits.map((p, i) => `<button data-i="${P.indexOf(p)}">${esc(p.t)}<br><small>${cite(p)}</small></button>`).join("")
         : `<button disabled>Not on the map. If your paper simulates the MR signal with random walks, it should be: tell us.</button>`;
       box.style.display = "block";
