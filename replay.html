@@ -383,7 +383,7 @@
     box.addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (b) { open(P[+b.dataset.i]); box.style.display = "none"; } });
   }
 
-  fetch("replay/field_map.json").then(r => r.json()).then(d => {
+  fetch("replay/field_map.json", { cache: "no-cache" }).then(r => r.json()).then(d => {
     D = d; ALL = d.points.concat((d.model_points || []).map(q => ({ ...q, m: 1 }))); P = ALL;
     document.getElementById("wider").addEventListener("change", e => { P = e.target.checked ? ALL : d.points; redraw(); legends(); });
     mapView("mapTopic", p => FAM[famOf[p.tp]][1], p => stRank(p));
