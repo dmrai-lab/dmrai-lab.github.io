@@ -150,13 +150,21 @@
     <p><b>Which papers.</b> A census of the literature on Monte Carlo simulation of the MR signal: keyword searches and
       the papers citing the field's simulators and method papers, about 9,300 candidates. Several hundred were judged by
       hand from their abstracts and, where needed, their full text; a classifier trained on those judgements screened the
-      rest. The dots are the papers it kept, so some will be wrong and some are missing. Tell us about yours.</p>
+      rest. The dots are the papers it kept: a count, not an estimate of the whole field. Cross-validated against the
+      hand judgements, about three in four kept papers are in scope and the screen finds about four in five of the
+      in-scope candidates, so some dots are wrong and some papers are missing. Tell us about yours.</p>
+    <p><b>Found by author scans.</b> We then read the publication lists of the 66 authors with the most papers on the
+      map and added the Monte Carlo papers the census had missed: 100 so far, 20 of them candidates the screen had
+      dropped and 80 outside the census's searches. They are counted on top of the screen's dots, and they say the
+      field is larger than the census found.</p>
     <p><b>The wider list.</b> Anything an analytic model can predict, a simulation can too. The rings are papers
       that propose, test or fit a model of the signal without random walks: diffusion microstructure models,
       relaxometry, MT and myelin water, diffusion-weighted spectroscopy, and spectral simulation and fitting in MR
       spectroscopy. About 4,000 candidates from keyword searches were read by title and abstract by language-model
       readers, keeping methods papers and leaving out clinical applications. Each ring sits beside the census papers
-      whose text it most resembles. They are counted apart from the census.</p>
+      whose text it most resembles. The author scans added more. They are counted apart from the census. The
+      readers judged mostly from titles and we have not yet measured their error, so take this count as approximate
+      in both directions: it includes some papers that do not belong and misses others that do.</p>
     <p><b>Where they sit.</b> Each paper's title and abstract, turned into a text fingerprint and laid out in two
       dimensions so that papers on similar questions sit together. Regions are named after the topic most of their papers
       share. A paper's place is fixed once made: new papers are added around it.</p>
@@ -336,8 +344,9 @@
     const work = P.filter(p => p.st === "replayed" || p.st === "in_progress");
     const nchg = work.reduce((s, p) => s + (p.changes ? p.changes.length : 0), 0);
     const C0 = D.points, W = D.model_points || [];
-    const c = [[C0.length.toLocaleString("en"), "Monte Carlo papers on the map", `provisional estimate · ${C0.filter(p => p.ed || p.edition).length} readable here`],
-               [W.length.toLocaleString("en"), "Analytic-model and spectroscopy papers", "the wider list"],
+    const nh = C0.filter(p => p.h).length;
+    const c = [[C0.length.toLocaleString("en"), "Monte Carlo papers on the map", `${(C0.length - nh).toLocaleString("en")} kept by the screen + ${nh} found by author scans · ${C0.filter(p => p.ed || p.edition).length} readable here`],
+               [W.length.toLocaleString("en"), "Analytic-model and spectroscopy papers", "the wider list · judged mostly by title"],
                [done.length, "Replayed", "in total"], [day, "Replayed", "in the last 24 hours"],
                [P.filter(p => p.st === "in_progress").length, "In progress", `${P.filter(p => p.st === "queued").length} next in line`],
                [nchg, "Changes our code needed", "to replay these papers"]];
