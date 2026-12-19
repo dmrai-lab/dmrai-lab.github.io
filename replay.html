@@ -36,7 +36,7 @@
     .lede p + p { margin-top: 0.7rem; }
     .proto { display: inline-block; margin-top: 1rem; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--doing); border: 1px solid rgba(251,179,21,0.4); padding: 0.15rem 0.6rem; border-radius: 3px; }
 
-    .counters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.6fr); gap: 1px; background: var(--border); border: 1px solid var(--border); margin: 2.5rem 0 1.5rem; }
+    .counters { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(0, 1.5fr); gap: 1px; background: var(--border); border: 1px solid var(--border); margin: 2.5rem 0 1.5rem; }
     .counter { background: var(--bg2); padding: 1rem 1.1rem; }
     .counter .n { font-family: var(--serif); font-size: 2.1rem; font-weight: 400; line-height: 1.1; }
     .counter .k { font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
@@ -57,6 +57,9 @@
     .panel canvas { width: 100%; display: block; cursor: crosshair; }
     .legend { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; font-size: 0.72rem; color: #b9c1d0; margin-top: 0.5rem; }
     .legend span::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 0.4rem; vertical-align: 0; }
+    .legend span.ringed::before { background: none; box-sizing: border-box; border: 1.6px solid var(--c); }
+    .wider { font-size: 0.78rem; color: #b9c1d0; display: flex; gap: 0.45rem; align-items: center; }
+    .tools .wider input { width: auto; padding: 0; margin: 0; accent-color: #d7dde8; }
     .grid-panel { margin-top: 1.2rem; }
     .tip { position: fixed; z-index: 40; pointer-events: none; background: #0b0f1a; border: 1px solid #2a3245; padding: 0.4rem 0.6rem; font-size: 0.75rem; max-width: 360px; display: none; border-radius: 3px; line-height: 1.45; }
     .tip small { color: var(--muted); }
@@ -117,6 +120,7 @@
   <div class="tools">
     <input id="q" type="search" placeholder="Find a paper: title, author or DOI" aria-label="Find a paper by title, author or DOI" autocomplete="off" />
     <div class="results" id="results" role="listbox"></div>
+    <label class="wider"><input type="checkbox" id="wider" checked /> Show the wider list: analytic-model and spectroscopy papers (rings)</label>
   </div>
 
   <div class="maps">
@@ -146,7 +150,21 @@
     <p><b>Which papers.</b> A census of the literature on Monte Carlo simulation of the MR signal: keyword searches and
       the papers citing the field's simulators and method papers, about 9,300 candidates. Several hundred were judged by
       hand from their abstracts and, where needed, their full text; a classifier trained on those judgements screened the
-      rest. The dots are the papers it kept, so some will be wrong and some are missing. Tell us about yours.</p>
+      rest. The dots are the papers it kept: a count, not an estimate of the whole field. Cross-validated against the
+      hand judgements, about three in four kept papers are in scope and the screen finds about four in five of the
+      in-scope candidates, so some dots are wrong and some papers are missing. Tell us about yours.</p>
+    <p><b>Found by author scans.</b> We then read the publication lists of the 66 authors with the most papers on the
+      map and added the Monte Carlo papers the census had missed: 100 so far, 20 of them candidates the screen had
+      dropped and 80 outside the census's searches. They are counted on top of the screen's dots, and they say the
+      field is larger than the census found.</p>
+    <p><b>The wider list.</b> Anything an analytic model can predict, a simulation can too. The rings are papers
+      that propose, test or fit a model of the signal without random walks: diffusion microstructure models,
+      relaxometry, MT and myelin water, diffusion-weighted spectroscopy, and spectral simulation and fitting in MR
+      spectroscopy. About 4,000 candidates from keyword searches were read by title and abstract by language-model
+      readers, keeping methods papers and leaving out clinical applications. Each ring sits beside the census papers
+      whose text it most resembles. The author scans added more. They are counted apart from the census. The
+      readers judged mostly from titles and we have not yet measured their error, so take this count as approximate
+      in both directions: it includes some papers that do not belong and misses others that do.</p>
     <p><b>Where they sit.</b> Each paper's title and abstract, turned into a text fingerprint and laid out in two
       dimensions so that papers on similar questions sit together. Regions are named after the topic most of their papers
       share. A paper's place is fixed once made: new papers are added around it.</p>
@@ -183,7 +201,8 @@
                   ["queued", "Next in line", "var(--next)", "#7b9cff"], ["", "Not yet replayed", "var(--notyet)", "#3a4256"]];
   const stIdx = s => Math.max(0, STATES.findIndex(x => x[0] === (s || "")));
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  let D, P, sel = null, hov = null;
+  let D, P, ALL, sel = null, hov = null;
+  const RING = "#d7dde8", grp = p => (D.model_groups || [])[p.g] || "Analytic model";
   const views = [];
 
   function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; }
@@ -199,10 +218,15 @@
     v.draw = () => {
       const [g, w, h] = setup(cv, 0.9), pad = 14;
       g.clearRect(0, 0, w, h);
-      const order = P.slice().sort((a, b) => orderKey(a) - orderKey(b));
+      const order = P.slice().sort((a, b) => (b.m || 0) - (a.m || 0) || orderKey(a) - orderKey(b));
+      v.pos = new Map();
       for (const p of order) {
         const x = pad + p.xy[0] * (w - 2 * pad), y = pad + (1 - p.xy[1]) * (h - 2 * pad);
         v.pos.set(p, [x, y]);
+        if (p.m && orderKey(p) === 0) {
+          g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.lineWidth = 1.1; g.globalAlpha = 0.7;
+          g.strokeStyle = id === "mapTopic" ? RING : "#8a93a6"; g.stroke(); continue;
+        }
         const lit = orderKey(p) > 0, r = lit ? 4.2 : 2.3;
         g.beginPath(); g.arc(x, y, r, 0, 7);
         g.fillStyle = colorOf(p); g.globalAlpha = lit || id === "mapTopic" ? 0.95 : 0.75; g.fill();
@@ -245,12 +269,14 @@
         g.fillStyle = n ? "rgba(255,255,255,0.025)" : "rgba(255,255,255,0.0)"; g.fillRect(x + 1, y + 1, cw - 2, ch - 2);
         g.strokeStyle = "#1c2333"; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 1);
       }
-      const order = P.slice().sort((a, b) => stRank(a) - stRank(b));
+      const order = P.slice().sort((a, b) => (b.m || 0) - (a.m || 0) || stRank(a) - stRank(b));
+      v.pos = new Map();
       for (const p of order) {
         const i = p.sub[0], j = p.acq[0];
         const x = L + cw * j + 4 + hash(p.id) * (cw - 8), y = T + ch * i + 4 + hash(p.id + "y") * (ch - 8);
         v.pos.set(p, [x, y]);
         const lit = stRank(p) > 0;
+        if (p.m && !lit) { g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.lineWidth = 1; g.globalAlpha = 0.6; g.strokeStyle = "#8a93a6"; g.stroke(); continue; }
         g.beginPath(); g.arc(x, y, lit ? 4.2 : 1.8, 0, 7); g.fillStyle = STATES[stIdx(p.st)][3]; g.globalAlpha = lit ? 1 : 0.8; g.fill();
         if (lit) { g.globalAlpha = 1; g.lineWidth = 1.5; g.strokeStyle = "#07090f"; g.stroke(); }
       }
@@ -286,7 +312,7 @@
       const r = v.cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, p = nearest(v, mx, my);
       if (p !== hov) { hov = p; redraw(); }
       let html = "";
-      if (p) html = `${esc(p.t)}<br><small>${cite(p)} · ${esc(D.topics[p.tp])} · ${STATES[stIdx(p.st)][1]}</small>`;
+      if (p) html = `${esc(p.t)}<br><small>${cite(p)} · ${esc(p.m ? grp(p) : D.topics[p.tp])} · ${STATES[stIdx(p.st)][1]}</small>`;
       else if (v.cell) { const c = v.cell(mx, my); if (c) html = `${esc(D.substrates[c[0]])} × ${esc(D.acquisitions[c[1]])}<br><small>${c[2]} paper${c[2] === 1 ? "" : "s"}</small>`; }
       tip.style.display = html ? "block" : "none"; tip.innerHTML = html;
       tip.style.left = Math.min(e.clientX + 14, innerWidth - 370) + "px"; tip.style.top = (e.clientY + 14) + "px";
@@ -300,7 +326,7 @@
     const st = STATES[stIdx(p.st)];
     let h = `<span class="state" style="--c:${st[3]}">${st[1]}</span><h3>${esc(p.t)}</h3>
       <div class="meta">${cite(p)} · ${esc(p.v)}${p.doi ? ` · <a href="https://doi.org/${esc(p.doi)}" target="_blank" rel="noopener">doi:${esc(p.doi)}</a>` : ""}</div>
-      <h4>Where it sits</h4><div>${esc(D.topics[p.tp])}<br>${p.sub.map(i => esc(D.substrates[i])).join(", ")} × ${p.acq.map(i => esc(D.acquisitions[i])).join(", ")}</div>`;
+      <h4>Where it sits</h4><div>${p.m ? `On the wider list: ${esc(grp(p))}. Placed beside ${esc(D.topics[p.tp])}.` : esc(D.topics[p.tp])}<br>${p.sub.map(i => esc(D.substrates[i])).join(", ")} × ${p.acq.map(i => esc(D.acquisitions[i])).join(", ")}</div>`;
     if (p.note) h += `<h4>Replay</h4><div>${esc(p.note)}</div>`;
     if (p.edition) h += `<div style="margin-top:.4rem"><a href="${esc(p.edition)}">${p.st === "replayed" ? "Open the replayed edition →" : "Open the edition, replay in progress →"}</a></div>`;
     else if (p.ed) h += `<div style="margin-top:.4rem"><a href="${esc(p.ed)}">Read the paper as published, with its replay controls →</a></div>`;
@@ -317,7 +343,10 @@
     const day = done.filter(p => p.replayed_at && now - Date.parse(p.replayed_at) < 864e5).length;
     const work = P.filter(p => p.st === "replayed" || p.st === "in_progress");
     const nchg = work.reduce((s, p) => s + (p.changes ? p.changes.length : 0), 0);
-    const c = [[P.length.toLocaleString("en"), "Papers on the map", `provisional estimate · ${P.filter(p => p.ed || p.edition).length} readable here`],
+    const C0 = D.points, W = D.model_points || [];
+    const nh = C0.filter(p => p.h).length;
+    const c = [[C0.length.toLocaleString("en"), "Monte Carlo papers on the map", `${(C0.length - nh).toLocaleString("en")} kept by the screen + ${nh} found by author scans · ${C0.filter(p => p.ed || p.edition).length} readable here`],
+               [W.length.toLocaleString("en"), "Analytic-model and spectroscopy papers", "the wider list · judged mostly by title"],
                [done.length, "Replayed", "in total"], [day, "Replayed", "in the last 24 hours"],
                [P.filter(p => p.st === "in_progress").length, "In progress", `${P.filter(p => p.st === "queued").length} next in line`],
                [nchg, "Changes our code needed", "to replay these papers"]];
@@ -333,8 +362,11 @@
   }
 
   function legends() {
-    document.getElementById("legTopic").innerHTML = FAM.map(f => `<span style="--c:${f[1]}">${f[0]}</span>`).join("");
-    document.getElementById("legState").innerHTML = STATES.map(s => `<span style="--c:${s[3]}">${s[1]} (${P.filter(p => (p.st || "") === s[0]).length.toLocaleString("en")})</span>`).join("");
+    const nm = P.filter(p => p.m).length;
+    document.getElementById("legTopic").innerHTML = FAM.map(f => `<span style="--c:${f[1]}">${f[0]}</span>`).join("")
+      + (nm ? `<span class="ringed" style="--c:${RING}">Analytic models and spectroscopy (${nm.toLocaleString("en")})</span>` : "");
+    document.getElementById("legState").innerHTML = STATES.map(s => `<span style="--c:${s[3]}">${s[1]} (${P.filter(p => (p.st || "") === s[0]).length.toLocaleString("en")})</span>`).join("")
+      + (nm ? `<span class="ringed" style="--c:#8a93a6">Wider list, not yet replayed (${nm.toLocaleString("en")})</span>` : "");
   }
 
   const fold = x => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -352,7 +384,8 @@
   }
 
   fetch("replay/field_map.json").then(r => r.json()).then(d => {
-    D = d; P = d.points;
+    D = d; ALL = d.points.concat((d.model_points || []).map(q => ({ ...q, m: 1 }))); P = ALL;
+    document.getElementById("wider").addEventListener("change", e => { P = e.target.checked ? ALL : d.points; redraw(); legends(); });
     mapView("mapTopic", p => FAM[famOf[p.tp]][1], p => stRank(p));
     mapView("mapState", p => STATES[stIdx(p.st)][3], p => stRank(p));
     gridView();
