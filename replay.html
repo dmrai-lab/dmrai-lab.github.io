@@ -316,7 +316,7 @@
     return best;
   }
 
-  function cite(p) { return `${esc(p.a)}${p.n > 1 ? " et al." : ""}, ${p.y || ""}`; }
+  function cite(p) { return `${esc(p.a || names(p)[0] || "Authors not listed")}${p.n > 1 ? " et al." : ""}, ${p.y || ""}`; }
 
   function wire(v) {
     const tip = document.getElementById("tip");
