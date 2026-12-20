@@ -120,7 +120,7 @@
   <div class="tools">
     <input id="q" type="search" placeholder="Find a paper: title, author or DOI" aria-label="Find a paper by title, author or DOI" autocomplete="off" />
     <div class="results" id="results" role="listbox"></div>
-    <label class="wider"><input type="checkbox" id="wider" checked /> Show the wider list: analytic-model and spectroscopy papers (rings)</label>
+    <label class="wider"><input type="checkbox" id="wider" checked /> Show the wider list: signal-model papers of every kind of physics (rings)</label>
   </div>
 
   <div class="maps">
@@ -156,7 +156,7 @@
     <p><b>Found by author scans.</b> We then read the publication lists of the 66 authors with the most papers on the
       map and added the Monte Carlo papers the census had missed: 100 so far, 20 of them candidates the screen had
       dropped and 80 outside the census's searches. They are counted on top of the screen's dots, and they say the
-      field is larger than the census found.</p>
+      field is larger than the census found. Searches by physics (below) found 77 more.</p>
     <p><b>The wider list.</b> Anything an analytic model can predict, a simulation can too. The rings are papers
       that propose, test or fit a model of the signal without random walks: diffusion microstructure models,
       relaxometry, MT and myelin water, diffusion-weighted spectroscopy, and spectral simulation and fitting in MR
@@ -165,9 +165,16 @@
       whose text it most resembles. The author scans added more. They are counted apart from the census. The
       readers judged mostly from titles and we have not yet measured their error, so take this count as approximate
       in both directions: it includes some papers that do not belong and misses others that do.</p>
+    <p><b>Every kind of physics.</b> The first searches were led by diffusion, so the simulation papers of the other
+      physics fell through, such as the field around trabecular bone. We then searched each kind of physics in turn
+      (susceptibility and field perturbation, BOLD and vessels, iron and contrast agents, exchange and CEST, MT and
+      Bloch modelling, relaxation in pores, flow and IVIM) and each tissue or material (bone, lung, muscle, heart,
+      cartilage, liver, tumour, blood, brain, rock). Readers judged about 9,600 new candidates the same way and kept
+      about 2,100: 77 run their own spin simulations and join the dots, the rest join the rings. No physics counts for
+      more than another.</p>
     <p><b>Where they sit.</b> Each paper's title and abstract, turned into a text fingerprint and laid out in two
-      dimensions so that papers on similar questions sit together. Regions are named after the topic most of their papers
-      share. A paper's place is fixed once made: new papers are added around it.</p>
+      dimensions so that papers on similar questions sit together. Regions are named from the words that set their
+      papers' titles apart from the rest of the map. A paper's place is fixed once made: new papers are added around it.</p>
     <p><b>The questions grid.</b> Substrate and measurement are read from each abstract by keyword for now. Every replayed
       paper gets its own record from the replay itself, which replaces the guess.</p>
     <p><b>Replayed.</b> A paper counts as replayed when its edition is live: its figures replayed from validated code
@@ -345,8 +352,8 @@
     const nchg = work.reduce((s, p) => s + (p.changes ? p.changes.length : 0), 0);
     const C0 = D.points, W = D.model_points || [];
     const nh = C0.filter(p => p.h).length;
-    const c = [[C0.length.toLocaleString("en"), "Monte Carlo papers on the map", `${(C0.length - nh).toLocaleString("en")} kept by the screen + ${nh} found by author scans · ${C0.filter(p => p.ed || p.edition).length} readable here`],
-               [W.length.toLocaleString("en"), "Analytic-model and spectroscopy papers", "the wider list · judged mostly by title"],
+    const c = [[C0.length.toLocaleString("en"), "Monte Carlo papers on the map", `${(C0.length - nh).toLocaleString("en")} kept by the screen + ${nh} found by author scans and searches by physics · ${C0.filter(p => p.ed || p.edition).length} readable here`],
+               [W.length.toLocaleString("en"), "Signal-model papers, all physics", "the wider list · judged mostly by title"],
                [done.length, "Replayed", "in total"], [day, "Replayed", "in the last 24 hours"],
                [P.filter(p => p.st === "in_progress").length, "In progress", `${P.filter(p => p.st === "queued").length} next in line`],
                [nchg, "Changes our code needed", "to replay these papers"]];
@@ -364,7 +371,7 @@
   function legends() {
     const nm = P.filter(p => p.m).length;
     document.getElementById("legTopic").innerHTML = FAM.map(f => `<span style="--c:${f[1]}">${f[0]}</span>`).join("")
-      + (nm ? `<span class="ringed" style="--c:${RING}">Analytic models and spectroscopy (${nm.toLocaleString("en")})</span>` : "");
+      + (nm ? `<span class="ringed" style="--c:${RING}">Signal models, all physics (${nm.toLocaleString("en")})</span>` : "");
     document.getElementById("legState").innerHTML = STATES.map(s => `<span style="--c:${s[3]}">${s[1]} (${P.filter(p => (p.st || "") === s[0]).length.toLocaleString("en")})</span>`).join("")
       + (nm ? `<span class="ringed" style="--c:#8a93a6">Wider list, not yet replayed (${nm.toLocaleString("en")})</span>` : "");
   }
