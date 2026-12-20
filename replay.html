@@ -60,6 +60,10 @@
     .legend span.ringed::before { background: none; box-sizing: border-box; border: 1.6px solid var(--c); }
     .wider { font-size: 0.78rem; color: #b9c1d0; display: flex; gap: 0.45rem; align-items: center; }
     .tools .wider input { width: auto; padding: 0; margin: 0; accent-color: #d7dde8; }
+    .results button.au { color: var(--accent); }
+    .who { display: none; font-size: 0.78rem; color: var(--text); background: var(--surface); border: 1px solid var(--accent); border-radius: 3px; padding: 0.3rem 0.4rem 0.3rem 0.7rem; align-items: center; gap: 0.6rem; }
+    .who.on { display: inline-flex; }
+    .who button { font: inherit; font-size: 0.75rem; background: none; border: 1px solid #2a3245; color: var(--muted); border-radius: 3px; padding: 0.1rem 0.5rem; cursor: pointer; }
     .grid-panel { margin-top: 1.2rem; }
     .tip { position: fixed; z-index: 40; pointer-events: none; background: #0b0f1a; border: 1px solid #2a3245; padding: 0.4rem 0.6rem; font-size: 0.75rem; max-width: 360px; display: none; border-radius: 3px; line-height: 1.45; }
     .tip small { color: var(--muted); }
@@ -118,9 +122,10 @@
   <div class="counters" id="counters" aria-live="polite"></div>
 
   <div class="tools">
-    <input id="q" type="search" placeholder="Find a paper: title, author or DOI" aria-label="Find a paper by title, author or DOI" autocomplete="off" />
+    <input id="q" type="search" placeholder="Find a paper or an author: title, name or DOI" aria-label="Find a paper by title, author or DOI, or show one author's papers" autocomplete="off" />
     <div class="results" id="results" role="listbox"></div>
     <label class="wider"><input type="checkbox" id="wider" checked /> Show the wider list: signal-model papers of every kind of physics (rings)</label>
+    <span class="who" id="who" aria-live="polite"></span>
   </div>
 
   <div class="maps">
@@ -208,7 +213,7 @@
                   ["queued", "Next in line", "var(--next)", "#7b9cff"], ["", "Not yet replayed", "var(--notyet)", "#3a4256"]];
   const stIdx = s => Math.max(0, STATES.findIndex(x => x[0] === (s || "")));
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  let D, P, ALL, sel = null, hov = null;
+  let D, P, ALL, base, who = null, sel = null, hov = null;
   const RING = "#d7dde8", grp = p => (D.model_groups || [])[p.g] || "Analytic model";
   const views = [];
 
@@ -377,26 +382,61 @@
   }
 
   const fold = x => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  // one author's papers only: names are grouped by first initial + surname, so "M. Cottaar" and "Michiel Cottaar" are one
+  const akey = n => { const t = fold(n).replace(/[^a-z\s]/g, " ").split(/\s+/).filter(Boolean); return t.length > 1 ? t[0][0] + " " + t[t.length - 1] : t.join(" "); };
+  const names = p => (p._n ??= (p.au || p.a || "").split(";").map(x => x.trim()).filter(Boolean));
+  const keys = p => (p._k ??= names(p).map(akey));
+  function authorsFor(s, pool) {
+    const c = new Map();
+    for (const p of pool) names(p).forEach((n, i) => {
+      if (!fold(n).includes(s)) return;
+      const k = keys(p)[i], e = c.get(k) || { key: k, sp: new Map(), ps: new Set() };
+      e.sp.set(n, (e.sp.get(n) || 0) + 1); e.ps.add(p); c.set(k, e);
+    });
+    return [...c.values()].map(e => ({ key: e.key, name: [...e.sp].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0][0], n: e.ps.size }))
+      .sort((a, b) => b.n - a.n).slice(0, 4);
+  }
+  function applyWho() {
+    P = who ? base.filter(p => keys(p).includes(who.key)) : base;
+    const el = document.getElementById("who");
+    el.classList.toggle("on", !!who);
+    el.innerHTML = who ? `<span>Only papers by <b>${esc(who.name)}</b> · ${P.length} on the map</span><button type="button" aria-label="Show all papers">✕ show all</button>` : "";
+    const u = new URL(location.href);
+    if (who) u.searchParams.set("author", who.name); else u.searchParams.delete("author");
+    history.replaceState(null, "", u);
+    if (sel && !P.includes(sel)) sel = null;
+    redraw(); legends();
+  }
   function search() {
     const q = document.getElementById("q"), box = document.getElementById("results");
     q.addEventListener("input", () => {
       const s = fold(q.value.trim());
       if (s.length < 3) { box.style.display = "none"; return; }
-      const hits = P.filter(p => (p._s ??= fold(p.t + " " + (p.au || p.a) + " " + p.doi + " " + p.y)).includes(s)).slice(0, 30);
-      box.innerHTML = hits.length ? hits.map((p, i) => `<button data-i="${P.indexOf(p)}">${esc(p.t)}<br><small>${cite(p)}</small></button>`).join("")
-        : `<button disabled>Not on the map. If your paper simulates the MR signal with random walks, it should be: tell us.</button>`;
-      box.style.display = "block";
+      const au = authorsFor(s, base);
+      const hits = base.filter(p => (p._s ??= fold(p.t + " " + (p.au || p.a) + " " + p.doi + " " + p.y)).includes(s)).slice(0, 30);
+      box.innerHTML = au.map((a, i) => `<button class="au" data-a="${i}">Show only papers by ${esc(a.name)} (${a.n})</button>`).join("")
+        + (hits.length ? hits.map(p => `<button data-i="${ALL.indexOf(p)}">${esc(p.t)}<br><small>${cite(p)}</small></button>`).join("")
+        : `<button disabled>Not on the map. If your paper simulates the MR signal with random walks, it should be: tell us.</button>`);
+      box._au = au; box.style.display = "block";
     });
-    box.addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (b) { open(P[+b.dataset.i]); box.style.display = "none"; } });
+    box.addEventListener("click", e => {
+      const a = e.target.closest("button[data-a]");
+      if (a) { who = box._au[+a.dataset.a]; box.style.display = "none"; applyWho(); return; }
+      const b = e.target.closest("button[data-i]"); if (b) { open(ALL[+b.dataset.i]); box.style.display = "none"; }
+    });
+    document.getElementById("who").addEventListener("click", e => { if (e.target.closest("button")) { who = null; applyWho(); } });
   }
 
   fetch("replay/field_map.json", { cache: "no-cache" }).then(r => r.json()).then(d => {
-    D = d; ALL = d.points.concat((d.model_points || []).map(q => ({ ...q, m: 1 }))); P = ALL;
-    document.getElementById("wider").addEventListener("change", e => { P = e.target.checked ? ALL : d.points; redraw(); legends(); });
+    D = d; ALL = d.points.concat((d.model_points || []).map(q => ({ ...q, m: 1 }))); P = base = ALL;
+    document.getElementById("wider").addEventListener("change", e => { base = e.target.checked ? ALL : ALL.filter(p => !p.m); applyWho(); });
+    const wa = new URL(location.href).searchParams.get("author");
+    if (wa) { const k = akey(wa), n = ALL.filter(p => keys(p).includes(k)).length; if (n) { who = { key: k, name: wa, n }; P = ALL.filter(p => keys(p).includes(k)); } }
     mapView("mapTopic", p => FAM[famOf[p.tp]][1], p => stRank(p));
     mapView("mapState", p => STATES[stIdx(p.st)][3], p => stRank(p));
     gridView();
     views.forEach(wire); legends(); counters(); search(); redraw();
+    if (who) applyWho();
     let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => { redraw(); counters(); }, 150); });
   });
 })();
