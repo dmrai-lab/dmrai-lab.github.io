@@ -14,7 +14,7 @@
       --bg: #07090f; --bg2: #0d1120; --surface: #111827; --border: rgba(255,255,255,0.07);
       --accent: #4af0c4; --accent2: #7b9cff; --text: #e8edf5; --muted: #7a8499;
       --mono: 'DM Mono', monospace; --serif: 'Fraunces', Georgia, serif;
-      --done: #0aac23; --doing: #fbb315; --next: #7b9cff; --notyet: #3a4256;
+      --done: #0aac23; --doing: #fbb315; --next: #7b9cff; --notyet: #3a4256; --none: #b08d57;
     }
     body { background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 15px; line-height: 1.7; overflow-x: hidden; }
     a { color: var(--accent); }
@@ -190,6 +190,8 @@
       papers' titles apart from the rest of the map. A paper's place is fixed once made: new papers are added around it.</p>
     <p><b>The questions grid.</b> Substrate and measurement are read from each abstract by keyword for now. Every replayed
       paper gets its own record from the replay itself, which replaces the guess.</p>
+    <p><b>Read, nothing to replay.</b> Two language-model readers, one after the other, went through every figure and table of
+      these papers. None of them shows a simulated or calculated signal. They stay on the map because they speak of the subject.</p>
     <p><b>Replayed.</b> A paper counts as replayed when its figures and tables are live, replayed from validated code
       and packs, and each difference from the print has been checked. What we find goes to the authors before we publish it.</p>
   </section>
@@ -218,7 +220,8 @@
   ];
   const famOf = {}; FAM.forEach((f, i) => f[2].forEach(t => famOf[t] = i));
   const STATES = [["replayed", "Replayed", "var(--done)", "#0aac23"], ["in_progress", "Replay in progress", "var(--doing)", "#fbb315"],
-                  ["queued", "Next in line", "var(--next)", "#7b9cff"], ["", "Not yet replayed", "var(--notyet)", "#3a4256"]];
+                  ["queued", "Next in line", "var(--next)", "#7b9cff"], ["", "Not yet replayed", "var(--notyet)", "#3a4256"],
+                  ["nothing", "Read, nothing to replay", "var(--none)", "#b08d57"]];
   const stIdx = s => Math.max(0, STATES.findIndex(x => x[0] === (s || "")));
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let D, P, ALL, base, who = null, sel = null, hov = null;
@@ -240,18 +243,18 @@
     v.draw = () => {
       const [g, w, h] = setup(cv, 0.9), pad = 14, narrow = w < 480, z = narrow ? 0.62 : 1;
       g.clearRect(0, 0, w, h);
-      const order = P.slice().sort((a, b) => (b.m || 0) - (a.m || 0) || orderKey(a) - orderKey(b));
+      const under = p => p.m && !(p.st && id === "mapState") ? 1 : 0, order = P.slice().sort((a, b) => under(b) - under(a) || orderKey(a) - orderKey(b));
       v.pos = new Map();
       for (const p of order) {
         const x = pad + p.xy[0] * (w - 2 * pad), y = pad + (1 - p.xy[1]) * (h - 2 * pad);
         v.pos.set(p, [x, y]);
-        if (p.m && orderKey(p) === 0) {
+        if (under(p) && orderKey(p) < 1) {
           g.beginPath(); g.arc(x, y, 2.6 * z, 0, 7); g.lineWidth = narrow ? 0.7 : 1.1; g.globalAlpha = narrow ? 0.45 : 0.7;
-          g.strokeStyle = id === "mapTopic" ? RING : "#8a93a6"; g.stroke(); continue;
+          g.strokeStyle = id === "mapTopic" ? RING : p.st === "nothing" ? "#b08d57" : "#8a93a6"; g.stroke(); continue;
         }
-        const lit = orderKey(p) > 0, field = id === "mapTopic", r = (lit ? 4.2 : 2.3) * (lit && narrow ? 0.8 : z);
+        const lit = orderKey(p) >= 1, field = id === "mapTopic", r = (lit ? 4.2 : p.st && !field ? 3 : 2.3) * (lit && narrow ? 0.8 : z);
         g.beginPath(); if (field) mark(g, p, x, y, r); else g.arc(x, y, r, 0, 7);
-        g.fillStyle = colorOf(p); g.globalAlpha = lit || id === "mapTopic" ? 0.95 : 0.75; g.fill();
+        g.fillStyle = colorOf(p); g.globalAlpha = lit || p.st || id === "mapTopic" ? 0.95 : 0.75; g.fill();
         if (lit) { g.lineWidth = narrow ? 1 : 1.5; g.strokeStyle = "#07090f"; g.stroke(); }
       }
       g.globalAlpha = 1;
@@ -299,8 +302,8 @@
         const i = p.sub[0], j = p.acq[0];
         const x = L + cw * j + 4 + hash(p.id) * (cw - 8), y = T + ch * i + 4 + hash(p.id + "y") * (ch - 8);
         v.pos.set(p, [x, y]);
-        const lit = stRank(p) > 0;
-        if (p.m && !lit) { g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.lineWidth = 1; g.globalAlpha = 0.6; g.strokeStyle = "#8a93a6"; g.stroke(); continue; }
+        const lit = stRank(p) >= 1;
+        if (p.m && !lit) { g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.lineWidth = 1; g.globalAlpha = p.st ? 0.95 : 0.6; g.strokeStyle = p.st ? "#b08d57" : "#8a93a6"; g.stroke(); continue; }
         g.beginPath(); g.arc(x, y, lit ? 4.2 : 1.8, 0, 7); g.fillStyle = STATES[stIdx(p.st)][3]; g.globalAlpha = lit ? 1 : 0.8; g.fill();
         if (lit) { g.globalAlpha = 1; g.lineWidth = 1.5; g.strokeStyle = "#07090f"; g.stroke(); }
       }
@@ -312,7 +315,7 @@
     views.push(v); return v;
   }
 
-  const stRank = p => 3 - stIdx(p.st);
+  const stRank = p => p.st === "nothing" ? 0.5 : 3 - stIdx(p.st);           // from 1 on a mark is large
   function ring(g) {
     for (const p of [hov, sel]) {
       if (!p) continue;
@@ -351,7 +354,7 @@
     let h = `<span class="state" style="--c:${st[3]}">${st[1]}</span><h3>${esc(p.t)}</h3>
       <div class="meta">${cite(p)} · ${esc(p.v)}${p.doi ? ` · <a href="https://doi.org/${esc(p.doi)}" target="_blank" rel="noopener">doi:${esc(p.doi)}</a>` : ""}</div>
       <h4>Where it sits</h4><div>${p.m ? `On the wider list: ${esc(grp(p))}. Placed beside ${esc(D.topics[p.tp])}.` : esc(D.topics[p.tp])}<br>${p.sub.map(i => esc(D.substrates[i])).join(", ")} × ${p.acq.map(i => esc(D.acquisitions[i])).join(", ")}</div>`;
-    if (p.note) h += `<h4>Replay</h4><div>${esc(p.note)}</div>`;
+    if (p.note) h += p.st === "nothing" ? `<h4>Nothing to replay</h4><div>We read it whole. ${esc(p.note)}</div>` : `<h4>Replay</h4><div>${esc(p.note)}</div>`;
     if (p.edition) h += `<div style="margin-top:.4rem"><a href="${esc(p.edition)}">${p.st === "replayed" ? "Open the replayed edition →" : "Open the edition, replay in progress →"}</a></div>`;
     else if (p.ed) h += `<div style="margin-top:.4rem"><a href="${esc(p.ed)}">Read the paper as published, with its replay controls →</a></div>`;
     if (p.changes && p.changes.length) h += `<h4>What our code needed${p.st === "replayed" ? "" : " so far"}</h4><ul>${p.changes.map(c => `<li><span class="kind">${esc(c.kind)}</span> ${esc(c.what)}</li>`).join("")}</ul>`;
@@ -391,7 +394,7 @@
     document.getElementById("legTopic").innerHTML = FAM.map(f => `<span style="--c:${f[1]}">${f[0]}</span>`).join("")
       + (nv ? `<span class="squared" style="--c:#b9c1d0">Squares: solved, not walked (${nv.toLocaleString("en")})</span>` : "")
       + (nm ? `<span class="ringed" style="--c:${RING}">Signal models, all physics (${nm.toLocaleString("en")})</span>` : "");
-    document.getElementById("legState").innerHTML = STATES.map(s => `<span style="--c:${s[3]}">${s[1]} (${P.filter(p => (p.st || "") === s[0]).length.toLocaleString("en")})</span>`).join("")
+    document.getElementById("legState").innerHTML = STATES.map(s => `<span style="--c:${s[3]}">${s[1]} (${P.filter(p => (p.st || "") === s[0] && !(p.m && !s[0])).length.toLocaleString("en")})</span>`).join("")
       + (nm ? `<span class="ringed" style="--c:#8a93a6">Wider list, not yet replayed (${nm.toLocaleString("en")})</span>` : "");
   }
 
