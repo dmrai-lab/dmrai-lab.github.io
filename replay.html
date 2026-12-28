@@ -36,7 +36,7 @@
     .lede p + p { margin-top: 0.7rem; }
     .proto { display: inline-block; margin-top: 1rem; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--doing); border: 1px solid rgba(251,179,21,0.4); padding: 0.15rem 0.6rem; border-radius: 3px; }
 
-    .counters { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(0, 1.5fr); gap: 1px; background: var(--border); border: 1px solid var(--border); margin: 2.5rem 0 1.5rem; }
+    .counters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); margin: 2.5rem 0 1.5rem; }
     .counter { background: var(--bg2); padding: 1rem 1.1rem; }
     .counter .n { font-family: var(--serif); font-size: 2.1rem; font-weight: 400; line-height: 1.1; }
     .counter .k { font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
@@ -58,6 +58,7 @@
     .legend { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; font-size: 0.72rem; color: #b9c1d0; margin-top: 0.5rem; }
     .legend span::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 0.4rem; vertical-align: 0; }
     .legend span.ringed::before { background: none; box-sizing: border-box; border: 1.6px solid var(--c); }
+    .legend span.squared::before { border-radius: 0; }
     .wider { font-size: 0.78rem; color: #b9c1d0; display: flex; gap: 0.45rem; align-items: center; }
     .tools .wider input { width: auto; padding: 0; margin: 0; accent-color: #d7dde8; }
     .results button.au { color: var(--accent); }
@@ -112,7 +113,7 @@
   <h1>The living reproducibility study<br>of every simulated <em>figure and table</em>.</h1>
   <div class="lede">
     <p>Each dot is a paper that simulated the MR signal with random walks: spins diffusing past axon walls, dephasing
-    near vessels, wandering through rock. We are replaying them with our replay packs, figure by figure, and checking
+    near vessels, wandering through rock. Each small square is a paper that calculated it without walkers, from the equations. We are replaying them with our open code and stored walks, figure by figure, and checking
     every replayed value against what the paper printed.</p>
     <p>Each replay also tests our code. When a paper asks for something we cannot yet do, we build it; when the
     replay exposes a fault in our code, we fix it. Click a paper to see what it needed.</p>
@@ -170,7 +171,14 @@
       whose text it most resembles. The author scans added more. They are counted apart from the census. The
       readers judged mostly from titles and we have not yet measured their error, so take this count as approximate
       in both directions: it includes some papers that do not belong and misses others that do.</p>
-    <p><b>Every kind of physics.</b> The first searches were led by diffusion, so the simulation papers of the other
+    <p><b>Papers that solve.</b> The first searches asked for random walks, and so missed most papers that calculate the signal
+      without them: from a formula, from modes and matrices, or on a grid. Two broad searches of a public index gave 13,063
+      papers. They were ranked by likeness to papers we knew, and the first 4,800 were read by title and abstract by
+      language-model readers; a second, stricter reader looked again at every paper they kept. 417, by title and abstract, calculate the signal of
+      moving or relaxing spins, or what a scan derives from it, themselves. 123 of them were dots here already, 98 were rings,
+      196 are new. A paper is a square when nothing we read of it mentions a walk of its own; for the replayed ones
+      that is the whole article. A test draw suggests some 650 such papers in all, give or take 250.</p>
+      <p><b>Every kind of physics.</b> The first searches were led by diffusion, so the simulation papers of the other
       physics fell through, such as the field around trabecular bone. We then searched each kind of physics in turn
       (susceptibility and field perturbation, BOLD and vessels, iron and contrast agents, exchange and CEST, MT and
       Bloch modelling, relaxation in pores, flow and IVIM) and each tissue or material (bone, lung, muscle, heart,
@@ -225,6 +233,8 @@
     const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return [g, w, h];
   }
 
+  const mark = (g, p, x, y, r, k = r < 3 ? 1.25 : 0.95) => p.sv ? g.rect(x - k * r, y - k * r, 2 * k * r, 2 * k * r) : g.arc(x, y, r, 0, 7);      // a square solves, a dot walks
+
   function mapView(id, colorOf, orderKey) {
     const cv = document.getElementById(id), v = { cv, pos: new Map() };
     v.draw = () => {
@@ -240,9 +250,9 @@
           g.strokeStyle = id === "mapTopic" ? RING : "#8a93a6"; g.stroke(); continue;
         }
         const lit = orderKey(p) > 0, r = lit ? 4.2 : 2.3;
-        g.beginPath(); g.arc(x, y, r, 0, 7);
+        g.beginPath(); mark(g, p, x, y, r);
         g.fillStyle = colorOf(p); g.globalAlpha = lit || id === "mapTopic" ? 0.95 : 0.75; g.fill();
-        if (lit) { g.lineWidth = 1.5; g.strokeStyle = "#07090f"; g.stroke(); }
+        if (lit || p.sv) { g.lineWidth = lit ? 1.5 : 0.8; g.strokeStyle = "#07090f"; g.stroke(); }
       }
       g.globalAlpha = 1;
       // region labels: the topic most papers there share
@@ -289,7 +299,7 @@
         v.pos.set(p, [x, y]);
         const lit = stRank(p) > 0;
         if (p.m && !lit) { g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.lineWidth = 1; g.globalAlpha = 0.6; g.strokeStyle = "#8a93a6"; g.stroke(); continue; }
-        g.beginPath(); g.arc(x, y, lit ? 4.2 : 1.8, 0, 7); g.fillStyle = STATES[stIdx(p.st)][3]; g.globalAlpha = lit ? 1 : 0.8; g.fill();
+        g.beginPath(); mark(g, p, x, y, lit ? 4.2 : 1.8); g.fillStyle = STATES[stIdx(p.st)][3]; g.globalAlpha = lit ? 1 : 0.8; g.fill();
         if (lit) { g.globalAlpha = 1; g.lineWidth = 1.5; g.strokeStyle = "#07090f"; g.stroke(); }
       }
       g.globalAlpha = 1;
@@ -356,8 +366,9 @@
     const work = P.filter(p => p.st === "replayed" || p.st === "in_progress");
     const nchg = work.reduce((s, p) => s + (p.changes ? p.changes.length : 0), 0);
     const C0 = D.points, W = D.model_points || [];
-    const nh = C0.filter(p => p.h).length;
-    const c = [[C0.length.toLocaleString("en"), "Monte Carlo papers on the map", `${(C0.length - nh).toLocaleString("en")} kept by the screen + ${nh} found by author scans and searches by physics · ${C0.filter(p => p.ed || p.edition).length} readable here`],
+    const M0 = C0.filter(p => !p.sv), V0 = C0.filter(p => p.sv), nh = M0.filter(p => p.h).length;
+    const c = [[M0.length.toLocaleString("en"), "Monte Carlo papers on the map", `${(M0.length - nh).toLocaleString("en")} kept by the screen + ${nh} found by author scans and searches by physics · ${C0.filter(p => p.ed || p.edition).length} readable here`],
+               [V0.length.toLocaleString("en"), "Papers that solve instead", "no walkers: formulas, modes, grids · judged by title and abstract"],
                [W.length.toLocaleString("en"), "Signal-model papers, all physics", "the wider list · judged mostly by title"],
                [done.length, "Replayed", "in total"], [day, "Replayed", "in the last 24 hours"],
                [P.filter(p => p.st === "in_progress").length, "In progress", `${P.filter(p => p.st === "queued").length} next in line`],
@@ -374,8 +385,9 @@
   }
 
   function legends() {
-    const nm = P.filter(p => p.m).length;
+    const nm = P.filter(p => p.m).length, nv = P.filter(p => p.sv).length;
     document.getElementById("legTopic").innerHTML = FAM.map(f => `<span style="--c:${f[1]}">${f[0]}</span>`).join("")
+      + (nv ? `<span class="squared" style="--c:#b9c1d0">Squares: solved, not walked (${nv.toLocaleString("en")})</span>` : "")
       + (nm ? `<span class="ringed" style="--c:${RING}">Signal models, all physics (${nm.toLocaleString("en")})</span>` : "");
     document.getElementById("legState").innerHTML = STATES.map(s => `<span style="--c:${s[3]}">${s[1]} (${P.filter(p => (p.st || "") === s[0]).length.toLocaleString("en")})</span>`).join("")
       + (nm ? `<span class="ringed" style="--c:#8a93a6">Wider list, not yet replayed (${nm.toLocaleString("en")})</span>` : "");
@@ -416,7 +428,7 @@
       const hits = base.filter(p => (p._s ??= fold(p.t + " " + (p.au || p.a) + " " + p.doi + " " + p.y)).includes(s)).slice(0, 30);
       box.innerHTML = au.map((a, i) => `<button class="au" data-a="${i}">Show only papers by ${esc(a.name)} (${a.n})</button>`).join("")
         + (hits.length ? hits.map(p => `<button data-i="${ALL.indexOf(p)}">${esc(p.t)}<br><small>${cite(p)}</small></button>`).join("")
-        : `<button disabled>Not on the map. If your paper simulates the MR signal with random walks, it should be: tell us.</button>`);
+        : `<button disabled>Not on the map. If your paper simulates or calculates the MR signal, it should be: tell us.</button>`);
       box._au = au; box.style.display = "block";
     });
     box.addEventListener("click", e => {
